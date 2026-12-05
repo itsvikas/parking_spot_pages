@@ -56,3 +56,15 @@ button{font:inherit;cursor:pointer;border-radius:8px;min-height:44px}
 [hidden]{display:none!important}
 @media(max-width:380px){form.card{padding:12px}.lift-option{padding:6px 3px;gap:4px;font-size:.8125rem}.lift-option input{width:14px;height:14px}.map-controls{padding:6px 10px}.legend{column-gap:12px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.spot-picker{position:relative;min-width:0}
+.spot-input{display:flex;align-items:stretch}
+.spot-input input[type=text]{border-radius:8px 0 0 8px;flex:1}
+.spot-toggle{flex:0 0 44px;min-width:44px;border:1px solid #8c959f;border-left:0;border-radius:0 8px 8px 0;background:#f4f6f8;color:var(--ink);font-size:20px}
+.spot-toggle:hover{background:#e8eef7}
+.spot-popup{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:10;border:1px solid #8c959f;border-radius:8px;background:white;box-shadow:0 4px 12px rgb(0 0 0 / .16);overflow:hidden}
+.spot-count{margin:0;padding:7px 12px;background:#f4f6f8;color:var(--muted);font-size:.8125rem;border-bottom:1px solid #d0d7de}
+.spot-list{list-style:none;margin:0;padding:4px 0;max-height:min(240px,36vh);overflow-y:auto;overscroll-behavior:contain}
+.spot-list li{min-height:44px;padding:10px 12px;cursor:pointer;line-height:24px}
+.spot-list li:hover,.spot-list li.active{background:#e8f0fe;color:var(--brand)}
+.spot-list li[aria-selected=true]{font-weight:700}

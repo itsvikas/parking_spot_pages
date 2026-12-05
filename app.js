@@ -8,7 +8,9 @@
   const lifts = new Map(data.lifts.map(lift => [lift.id, lift]));
   const full = [data.map.x, data.map.y, data.map.width, data.map.height];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const state = { mode: 'lift', lift: data.lifts[0].id, start: null, target: null, route: null, view: full.slice() };
+  const state = { mode: 'lift', lift: data.lifts[0].id, start: null, target: null, route: null, view: full.slice(), viewMode: 'full', focusView: null, viewTarget: full.slice() };
+  const spotIds = data.slots.map(spot => spot.slot).sort((a, b) => Number(a) - Number(b));
+  const pickers = [];
   const NS = 'http://www.w3.org/2000/svg';
   let viewAnimation = 0, arrowsAnimation = 0;
 
@@ -46,7 +48,6 @@
   for (const slot of data.slots) {
     el('circle', { cx: slot.x, cy: slot.y, r: 13, class: 'slot-dot' }, dots);
     el('text', { x: slot.label_x, y: slot.label_y, class: 'slot-number' }, numbers).textContent = slot.slot;
-    const option = document.createElement('option'); option.value = slot.slot; $('slot-options').append(option);
   }
   for (const lift of data.lifts) {
     const group = el('g', {}, liftLayer);
@@ -71,15 +72,17 @@
   }
 
   function clearRoute() {
-    state.route = null; state.target = null;
+    state.route = null; state.target = null; state.focusView = null;
     casing.setAttribute('hidden', ''); blue.setAttribute('hidden', ''); targetPin.setAttribute('hidden', '');
     arrows.replaceChildren(); cancelAnimationFrame(arrowsAnimation);
     $('status').textContent = ''; $('status').classList.remove('error');
     title.textContent = 'Basement 2 parking map, Pacific 1, 2 and 3 lifts.';
+    updateViewControl();
   }
 
   function error(input, message) {
     clearRoute(); input.setAttribute('aria-invalid', 'true'); input.focus();
+    pickers.forEach(picker => picker.close());
     $('status').textContent = message; $('status').classList.add('error');
     scale();
   }
@@ -93,6 +96,7 @@
   }
 
   function showRoute() {
+    pickers.forEach(picker => picker.close());
     [$('origin'), $('destination')].forEach(input => input.removeAttribute('aria-invalid'));
     const start = getStart(true); state.start = start;
     if (!start) { updateURL(); scale(); return; }
@@ -113,7 +117,8 @@
     $('status').classList.remove('error');
     $('status').textContent = `Spot ${target.slot} · Zone ${target.zone}. From ${startLabel}, follow the blue line.`;
     title.textContent = `Map with a route from ${startLabel} to spot ${target.slot} in zone ${target.zone}.`;
-    updateURL(); animateView(routeView(route.points)); animateArrows();
+    state.focusView = routeView(route.points);
+    updateURL(); animateView(state.focusView); animateArrows();
   }
 
   function reroute() {
@@ -127,6 +132,7 @@
   }
 
   function setMode(mode, focus = true) {
+    pickers.forEach(picker => picker.close());
     state.mode = mode;
     const isSlot = mode === 'slot';
     $('lift-picker').hidden = isSlot; $('origin-group').hidden = !isSlot;
@@ -149,18 +155,25 @@
     return [left, top, width, height];
   }
 
+  function updateViewControl() {
+    $('whole-map').hidden = !state.route;
+    $('whole-map').textContent = state.viewMode === 'full' ? 'Show route view' : 'Show whole map';
+  }
   function setView(view) {
     state.view = view; svg.setAttribute('viewBox', view.join(' '));
-    $('whole-map').hidden = sameView(view, full); scale();
+    updateViewControl(); scale();
   }
   function animateView(to) {
     cancelAnimationFrame(viewAnimation);
+    state.viewTarget = to.slice();
+    state.viewMode = sameView(to, full) ? 'full' : 'route';
+    updateViewControl();
     if (reduced.matches) { setView(to.slice()); return; }
     const from = state.view.slice(), began = performance.now();
     function frame(now) {
       const t = Math.min(1, (now - began) / 450);
       const eased = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      setView(from.map((n, i) => n + (to[i] - n) * eased));
+      setView(t === 1 ? to.slice() : from.map((n, i) => n + (to[i] - n) * eased));
       if (t < 1) viewAnimation = requestAnimationFrame(frame);
     }
     viewAnimation = requestAnimationFrame(frame);
@@ -221,13 +234,71 @@
     arrowsAnimation = requestAnimationFrame(frame);
   }
 
-  $('route-form').addEventListener('submit', event => { event.preventDefault(); showRoute(); });
+  function createSpotPicker(id) {
+    const input = $(id), toggle = $(`${id}-toggle`), popup = $(`${id}-popup`), list = $(`${id}-list`), count = $(`${id}-count`);
+    let matches = spotIds.slice(), active = -1, showingAll = true;
+    function close() {
+      popup.hidden = true; input.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant'); active = -1;
+    }
+    function render(all) {
+      showingAll = all;
+      const query = all ? '' : normalize(input.value);
+      matches = spotIds.filter(value => !query || value.includes(query));
+      active = -1; input.removeAttribute('aria-activedescendant'); list.replaceChildren();
+      count.textContent = !query ? `All ${spotIds.length} spots` : matches.length ? `${matches.length} matching spot${matches.length === 1 ? '' : 's'}` : 'No matching spots';
+      for (const value of matches) {
+        const option = document.createElement('li'); option.id = `${id}-option-${value}`;
+        option.setAttribute('role', 'option'); option.setAttribute('aria-selected', String(normalize(input.value) === value));
+        option.textContent = value;
+        option.addEventListener('pointerdown', event => event.preventDefault());
+        option.addEventListener('click', () => {
+          input.value = value; input.focus(); input.dispatchEvent(new Event('input', { bubbles: true })); close();
+        });
+        list.append(option);
+      }
+    }
+    function open(all = true) {
+      pickers.forEach(picker => picker.close()); render(all); popup.hidden = false;
+      input.setAttribute('aria-expanded', 'true'); toggle.setAttribute('aria-expanded', 'true');
+    }
+    function highlight(index) {
+      if (!matches.length) return;
+      active = Math.max(0, Math.min(matches.length - 1, index));
+      [...list.children].forEach((option, i) => option.classList.toggle('active', i === active));
+      const option = list.children[active]; input.setAttribute('aria-activedescendant', option.id); option.scrollIntoView({ block: 'nearest' });
+    }
+    input.addEventListener('focus', () => open());
+    input.addEventListener('input', () => open(false));
+    input.addEventListener('blur', event => { if (event.relatedTarget !== toggle) close(); });
+    toggle.addEventListener('blur', event => { if (event.relatedTarget !== input) close(); });
+    toggle.addEventListener('pointerdown', event => event.preventDefault());
+    toggle.addEventListener('click', () => {
+      const hide = !popup.hidden && showingAll; input.focus(); hide ? close() : open();
+    });
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.preventDefault(); close(); return; }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault(); if (popup.hidden) open();
+        highlight(active < 0 ? (event.key === 'ArrowDown' ? 0 : matches.length - 1) : active + (event.key === 'ArrowDown' ? 1 : -1));
+      } else if (!popup.hidden && active >= 0 && (event.key === 'Home' || event.key === 'End')) {
+        event.preventDefault(); highlight(event.key === 'Home' ? 0 : matches.length - 1);
+      } else if (!popup.hidden && event.key === 'Enter') {
+        if (active >= 0) { event.preventDefault(); list.children[active].dispatchEvent(new Event('click')); }
+        else close();
+      } else if (event.key === 'Tab') close();
+    });
+    render(true); return { close };
+  }
+
   $('origin').addEventListener('input', reroute);
+  for (const id of ['origin', 'destination']) pickers.push(createSpotPicker(id));
+  $('route-form').addEventListener('submit', event => { event.preventDefault(); showRoute(); });
   $('mode-toggle').addEventListener('click', () => setMode(state.mode === 'lift' ? 'slot' : 'lift'));
   $('show-numbers').addEventListener('change', event => numbers.setAttribute('visibility', event.target.checked ? 'visible' : 'hidden'));
-  $('whole-map').addEventListener('click', () => animateView(full));
+  $('whole-map').addEventListener('click', () => { if (state.route) animateView(state.viewMode === 'full' ? state.focusView : full); });
   new ResizeObserver(scale).observe(svg);
-  reduced.addEventListener('change', () => { cancelAnimationFrame(viewAnimation); setView(state.view); animateArrows(); });
+  reduced.addEventListener('change', () => { cancelAnimationFrame(viewAnimation); setView(state.viewTarget); animateArrows(); });
 
   const query = new URLSearchParams(location.search);
   if (lifts.has(query.get('from'))) state.lift = query.get('from');
