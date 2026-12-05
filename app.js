@@ -426,6 +426,10 @@
 
   for (const id of ['origin', 'destination']) $(id).addEventListener('input', selectionChanged);
   for (const id of ['origin', 'destination']) pickers.push(createSpotPicker(id));
+  document.addEventListener('pointerdown', event => {
+    const contact = $('contact');
+    if (contact.open && !contact.contains(event.target)) contact.open = false;
+  });
   $('copy-email').addEventListener('click', async () => {
     const email = $('contact-email');
     try {
