@@ -8,11 +8,11 @@
   const lifts = new Map(data.lifts.map(lift => [lift.id, lift]));
   const full = [data.map.x, data.map.y, data.map.width, data.map.height];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const state = { mode: 'lift', lift: data.lifts[0].id, start: null, target: null, route: null, view: full.slice(), viewMode: 'full', focusView: null, viewTarget: full.slice() };
+  const state = { mode: 'lift', lift: data.lifts[0].id, start: null, target: null, route: null, view: full.slice(), viewMode: 'full', focusView: null, viewTarget: full.slice(), angle: 0, angleTarget: 0, routeAngle: 0 };
   const spotIds = data.slots.map(spot => spot.slot).sort((a, b) => Number(a) - Number(b));
   const pickers = [];
   const NS = 'http://www.w3.org/2000/svg';
-  let viewAnimation = 0, arrowsAnimation = 0;
+  let viewAnimation = 0, arrowsAnimation = 0, labelAngle = null;
   let touchClickDeadline = 0;
   const panel = $('route-panel');
   let panelSnapshot = null;
@@ -32,10 +32,11 @@
     parent.append(element);
     return element;
   }
-  const decorative = () => el('g', { 'aria-hidden': 'true' });
-  const background = el('image', { href: data.map.src, x: data.map.x, y: data.map.y, width: data.map.width, height: data.map.height, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  const world = el('g', { id: 'map-world' });
+  const decorative = () => el('g', { 'aria-hidden': 'true' }, world);
+  const background = el('image', { href: data.map.src, x: data.map.x, y: data.map.y, width: data.map.width, height: data.map.height, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, world);
   const outlines = decorative(), interiors = decorative(), dots = decorative();
-  const numbers = el('g', { visibility: 'hidden', 'aria-hidden': 'true', id: 'slot-numbers' });
+  const numbers = el('g', { visibility: 'hidden', 'aria-hidden': 'true', id: 'slot-numbers' }, world);
   const routeLayer = decorative();
   const casing = el('path', { class: 'route-line route-casing', hidden: '' }, routeLayer);
   const blue = el('path', { class: 'route-line route-blue', hidden: '' }, routeLayer);
@@ -157,11 +158,12 @@
     casing.setAttribute('d', d); blue.setAttribute('d', d);
     casing.removeAttribute('hidden'); blue.removeAttribute('hidden'); targetPin.removeAttribute('hidden');
     targetText.textContent = target.slot;
-    const startLabel = state.mode === 'lift' ? start.label : `spot ${start.slot}`;
+    const startLabel = state.mode === 'lift' ? start.label : `Spot ${start.slot}`;
     $('status').classList.remove('error');
-    $('status').textContent = `Spot ${target.slot} · Zone ${target.zone}. From ${startLabel}, follow the blue line.`;
+    $('status').textContent = `From: ${startLabel}\nTo: Spot ${target.slot} · Zone ${target.zone}\nFollow the blue line.`;
     title.textContent = `Map with a route from ${startLabel} to spot ${target.slot} in zone ${target.zone}.`;
-    state.focusView = routeView(route.points);
+    state.routeAngle = routeHeading(route.points);
+    state.focusView = routeView(route.points, state.routeAngle);
     updateURL(); animateView(state.focusView); animateArrows();
     $('edit-route').textContent = 'Edit route'; closePanel();
   }
@@ -189,35 +191,67 @@
     }
   }
 
-  function routeView(points) {
-    const all = [...points, [points[0][0], points[0][1] - 400]];
-    let left = Math.min(...all.map(p => p[0])) - 220, top = Math.min(...all.map(p => p[1])) - 220;
-    let width = Math.max(...all.map(p => p[0])) + 220 - left;
-    let height = Math.max(...all.map(p => p[1])) + 220 - top;
-    if (width < 1400) { left -= (1400 - width) / 2; width = 1400; }
-    if (height < 840) { top -= (840 - height) / 2; height = 840; }
-    return [left, top, width, height];
+  function routeHeading(points) {
+    // Tiny parking connectors can face away from the actual walking aisle.
+    const segments = points.slice(1).map((p, i) => [p[0] - points[i][0], p[1] - points[i][1]]);
+    const direction = segments.find(([x, y]) => Math.hypot(x, y) >= 80) || segments.find(([x, y]) => Math.hypot(x, y) > 1);
+    if (!direction) return 0;
+    let angle = -90 - Math.atan2(direction[1], direction[0]) * 180 / Math.PI;
+    while (angle < -180) angle += 360;
+    while (angle > 180) angle -= 360;
+    return angle;
+  }
+  function rotatePoint(p, pivot, angle) {
+    const radians = angle * Math.PI / 180, c = Math.cos(radians), s = Math.sin(radians);
+    const x = p[0] - pivot[0], y = p[1] - pivot[1];
+    return [pivot[0] + c * x - s * y, pivot[1] + s * x + c * y];
+  }
+  function routeView(points, angle) {
+    const start = points[0], rotated = points.map(p => rotatePoint(p, start, angle));
+    const aspect = (svg.clientWidth || 936) / (svg.clientHeight || 702);
+    const padding = 180, startFraction = .78;
+    // Frame every route point, including bends behind the start. Extra space
+    // ahead keeps the start in the lower quarter without clipping the route.
+    let width = Math.max(1400, 2 * (Math.max(...rotated.map(p => Math.abs(p[0] - start[0]))) + padding));
+    let height = Math.max(840,
+      (start[1] - Math.min(...rotated.map(p => p[1])) + padding) / startFraction,
+      (Math.max(...rotated.map(p => p[1])) - start[1] + padding) / (1 - startFraction));
+    width = Math.max(width, height * aspect); height = width / aspect;
+    return [start[0] - width / 2, start[1] - height * startFraction, width, height];
+  }
+  function resizeMap() {
+    if (state.route) {
+      state.focusView = routeView(state.route.points, state.routeAngle);
+      if (state.viewMode === 'route') {
+        cancelAnimationFrame(viewAnimation);
+        state.viewTarget = state.focusView.slice(); state.angleTarget = state.routeAngle;
+        setView(state.focusView.slice(), state.routeAngle); return;
+      }
+    }
+    scale();
   }
 
   function updateViewControl() {
     $('whole-map').hidden = !state.route;
     $('whole-map').textContent = state.viewMode === 'full' ? 'Show route view' : 'Show whole map';
   }
-  function setView(view) {
-    state.view = view; svg.setAttribute('viewBox', view.join(' '));
+  function setView(view, angle = state.angle) {
+    state.angle = angle; state.view = view; svg.setAttribute('viewBox', view.join(' '));
     updateViewControl(); scale();
   }
   function animateView(to) {
     cancelAnimationFrame(viewAnimation);
     state.viewTarget = to.slice();
     state.viewMode = sameView(to, full) ? 'full' : 'route';
+    const toAngle = state.viewMode === 'full' ? 0 : state.routeAngle;
+    state.angleTarget = toAngle;
     updateViewControl();
-    if (reduced.matches) { setView(to.slice()); return; }
-    const from = state.view.slice(), began = performance.now();
+    if (reduced.matches) { setView(to.slice(), toAngle); return; }
+    const from = state.view.slice(), fromAngle = state.angle, began = performance.now();
     function frame(now) {
       const t = Math.min(1, (now - began) / 450);
       const eased = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      setView(t === 1 ? to.slice() : from.map((n, i) => n + (to[i] - n) * eased));
+      setView(t === 1 ? to.slice() : from.map((n, i) => n + (to[i] - n) * eased), fromAngle + (toAngle - fromAngle) * eased);
       if (t < 1) viewAnimation = requestAnimationFrame(frame);
     }
     viewAnimation = requestAnimationFrame(frame);
@@ -229,9 +263,16 @@
     const zoom = Math.max(full[2] / width, full[3] / height) / upp;
     const factor = Math.max(.5, Math.min(1, .5 + .5 * (zoom - 1) / 2));
     const size = upp * factor;
+    const pivot = state.start ? point(state.start) : [0, 0];
+    world.setAttribute('transform', `rotate(${state.angle} ${pivot[0]} ${pivot[1]})`);
+    if (labelAngle !== state.angle) {
+      for (const label of numbers.children) label.setAttribute('transform', `rotate(${-state.angle} ${label.getAttribute('x')} ${label.getAttribute('y')})`);
+      labelAngle = state.angle;
+    }
     for (const lift of data.lifts) {
       const { circle, text } = liftElements.get(lift.id), ls = upp * Math.max(.85, factor);
       circle.setAttribute('r', 7 * ls); circle.setAttribute('stroke-width', 3 * ls);
+      text.setAttribute('transform', `rotate(${-state.angle} ${lift.x} ${lift.y})`);
       text.setAttribute('y', lift.y - 20 * ls); text.setAttribute('font-size', 16 * ls);
       text.classList.toggle('selected', state.mode === 'lift' && state.lift === lift.id);
     }
@@ -241,13 +282,14 @@
     } else startPin.setAttribute('hidden', '');
     if (state.route && state.start && state.start.slot) {
       startNumber.removeAttribute('hidden'); startNumber.textContent = state.start.slot;
+      startNumber.setAttribute('transform', `rotate(${-state.angle} ${state.start.x} ${state.start.y})`);
       startNumber.setAttribute('x', state.start.x); startNumber.setAttribute('y', state.start.y - 22 * upp);
       startNumber.setAttribute('font-size', 14 * upp); startNumber.setAttribute('stroke-width', 4 * upp);
     } else startNumber.setAttribute('hidden', '');
     if (state.target) {
       const tf = state.route && !sameView(state.view, full) ? Math.max(.8, factor) : factor;
       const ts = upp * tf;
-      targetPin.setAttribute('transform', `translate(${state.target.x},${state.target.y})`);
+      targetPin.setAttribute('transform', `translate(${state.target.x},${state.target.y}) rotate(${-state.angle})`);
       targetCircle.setAttribute('r', 19 * ts); targetCircle.setAttribute('stroke-width', 3 * ts);
       targetText.setAttribute('font-size', 14 * ts); targetText.setAttribute('visibility', tf < .6 ? 'hidden' : 'visible');
     }
@@ -384,6 +426,16 @@
 
   for (const id of ['origin', 'destination']) $(id).addEventListener('input', selectionChanged);
   for (const id of ['origin', 'destination']) pickers.push(createSpotPicker(id));
+  $('copy-email').addEventListener('click', async () => {
+    const email = $('contact-email');
+    try {
+      await window.navigator.clipboard.writeText(email.value);
+      $('contact-status').textContent = 'Email address copied.';
+    } catch (_) {
+      email.focus(); email.select();
+      $('contact-status').textContent = 'Select and copy the email address above.';
+    }
+  });
   $('edit-route').addEventListener('click', openPanel);
   $('close-panel').addEventListener('click', () => closePanel(true));
   panel.addEventListener('cancel', event => { event.preventDefault(); closePanel(true); });
@@ -396,8 +448,8 @@
   $('mode-toggle').addEventListener('click', () => setMode(state.mode === 'lift' ? 'slot' : 'lift'));
   $('show-numbers').addEventListener('change', event => numbers.setAttribute('visibility', event.target.checked ? 'visible' : 'hidden'));
   $('whole-map').addEventListener('click', () => { if (state.route) animateView(state.viewMode === 'full' ? state.focusView : full); });
-  new ResizeObserver(scale).observe(svg);
-  reduced.addEventListener('change', () => { cancelAnimationFrame(viewAnimation); setView(state.viewTarget); animateArrows(); });
+  new ResizeObserver(resizeMap).observe(svg);
+  reduced.addEventListener('change', () => { cancelAnimationFrame(viewAnimation); setView(state.viewTarget, state.angleTarget); animateArrows(); });
 
   const query = new URLSearchParams(location.search);
   if (lifts.has(query.get('from'))) state.lift = query.get('from');

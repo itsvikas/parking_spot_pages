@@ -7,10 +7,10 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b3d91'/%3E%3Ctext x='16' y='24' fill='white' text-anchor='middle' font-family='sans-serif' font-size='25' font-weight='bold'%3EP%3C/text%3E%3C/svg%3E">
   <meta name="description" content="Find a walking route from the Pacific lifts or another parking spot in Basement 2 at Prestige Tech Pacific.">
   <title>Find my parking spot · Prestige Tech Pacific</title>
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <script src="data.js" defer></script>
   <script src="router.js" defer></script>
-  <script src="app.js?v=9" defer></script>
+  <script src="app.js?v=10" defer></script>
 </head>
 <body>
   <header><div><h1>Find my parking spot</h1><p>Prestige Tech Pacific · Basement 2 (B2)</p></div></header>
@@ -52,6 +52,7 @@
         <button id="whole-map" class="secondary" type="button" hidden>Show whole map</button>
       </div>
     </section>
+    <footer class="map-footer">
     <ul class="legend" aria-label="Map legend">
       <li><span class="key key-start" aria-hidden="true"></span>You are here</li>
       <li><span class="key key-lift" aria-hidden="true"></span>Lifts</li>
@@ -59,6 +60,16 @@
       <li><span class="key key-target" aria-hidden="true"></span>Your spot</li>
       <li><span class="key key-lane" aria-hidden="true"></span>Driving lane</li>
     </ul>
+    <details id="contact" class="contact">
+      <summary>Contact</summary>
+      <div class="contact-card">
+        <label for="contact-email">Contact email</label>
+        <input id="contact-email" type="text" value="vikaskumar.ran@gmail.com" readonly>
+        <div class="contact-actions"><a class="secondary" href="mailto:vikaskumar.ran@gmail.com">Send email</a><button id="copy-email" class="secondary" type="button">Copy email</button></div>
+        <p id="contact-status" class="hint" role="status" aria-live="polite"></p>
+      </div>
+    </details>
+    </footer>
     <noscript><p class="card">Enable JavaScript to find a route on this map.</p></noscript>
   </main>
 </body>

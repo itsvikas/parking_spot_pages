@@ -92,3 +92,14 @@ main{width:100%;max-width:1440px;flex:1;min-height:0;display:flex;flex-direction
 @keyframes panel-enter{from{transform:translateY(-12px);opacity:0}to{transform:translateY(0);opacity:1}}
 @media(max-width:600px){header{padding:8px 12px}h1{font-size:1.0625rem}header p{font-size:.75rem}main{padding:8px}.route-toolbar{gap:8px}.route-toolbar .status{font-size:.75rem}.legend{gap:3px 10px;font-size:.6875rem}}
 @media(prefers-reduced-motion:reduce){#route-panel[open]{animation:none}}
+
+.map-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;min-width:0}
+.map-footer .legend{flex:1}
+.contact{position:relative;flex:none;font-size:.75rem}
+.contact summary{display:flex;align-items:center;min-height:44px;padding:0 8px;color:var(--blue);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.contact-card{position:absolute;right:0;bottom:calc(100% + 4px);width:300px;max-width:calc(100vw - 24px);z-index:30;padding:12px;border:1px solid #d0d7de;border-radius:10px;background:white;box-shadow:0 4px 20px rgb(0 0 0 / .18)}
+.contact-actions{display:flex;gap:8px;margin:8px 0}
+.contact-actions a{display:flex;align-items:center;text-decoration:none;min-height:44px}
+#contact-email{font-size:16px;padding:8px}
+
+.route-toolbar .status{white-space:pre-line}
