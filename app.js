@@ -1,0 +1,240 @@
+(function () {
+  'use strict';
+  const data = window.ParkingData;
+  const router = window.ParkingRouter.buildRouter(data.graph);
+  const $ = id => document.getElementById(id);
+  const svg = $('map'), title = $('map-title');
+  const slots = new Map(data.slots.map(slot => [slot.slot, slot]));
+  const lifts = new Map(data.lifts.map(lift => [lift.id, lift]));
+  const full = [data.map.x, data.map.y, data.map.width, data.map.height];
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const state = { mode: 'lift', lift: data.lifts[0].id, start: null, target: null, route: null, view: full.slice() };
+  const NS = 'http://www.w3.org/2000/svg';
+  let viewAnimation = 0, arrowsAnimation = 0;
+
+  function el(name, attributes = {}, parent = svg) {
+    const element = document.createElementNS(NS, name);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    parent.append(element);
+    return element;
+  }
+  const decorative = () => el('g', { 'aria-hidden': 'true' });
+  const background = el('image', { href: data.map.src, x: data.map.x, y: data.map.y, width: data.map.width, height: data.map.height, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  const outlines = decorative(), interiors = decorative(), dots = decorative();
+  const numbers = el('g', { visibility: 'hidden', 'aria-hidden': 'true', id: 'slot-numbers' });
+  const routeLayer = decorative();
+  const casing = el('path', { class: 'route-line route-casing', hidden: '' }, routeLayer);
+  const blue = el('path', { class: 'route-line route-blue', hidden: '' }, routeLayer);
+  const arrows = el('g', {}, routeLayer);
+  const liftLayer = decorative();
+  const markers = decorative();
+  const startPin = el('circle', { fill: '#137333', stroke: 'white', hidden: '' }, markers);
+  const targetPin = el('g', { hidden: '' }, markers);
+  const targetCircle = el('circle', { fill: '#c5221f', stroke: 'white' }, targetPin);
+  const targetText = el('text', { fill: 'white', 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-weight': '700' }, targetPin);
+  const liftElements = new Map();
+  const pathData = points => points.map((p, i) => `${i ? 'L' : 'M'}${p[0]},${p[1]}`).join(' ');
+  const point = item => [item.x, item.y];
+  const normalize = value => value.trim().replace(/^0+(?=\d)/, '');
+  const sameView = (a, b) => a.every((n, i) => Math.abs(n - b[i]) < 0.01);
+
+  for (const edge of data.graph.lanes) {
+    const d = pathData(edge.points);
+    el('path', { d, class: 'lane lane-outline' }, outlines);
+    el('path', { d, class: 'lane lane-interior' }, interiors);
+  }
+  for (const slot of data.slots) {
+    el('circle', { cx: slot.x, cy: slot.y, r: 13, class: 'slot-dot' }, dots);
+    el('text', { x: slot.label_x, y: slot.label_y, class: 'slot-number' }, numbers).textContent = slot.slot;
+    const option = document.createElement('option'); option.value = slot.slot; $('slot-options').append(option);
+  }
+  for (const lift of data.lifts) {
+    const group = el('g', {}, liftLayer);
+    const circle = el('circle', { cx: lift.x, cy: lift.y, fill: 'white', stroke: '#137333' }, group);
+    const text = el('text', { x: lift.x, class: 'lift-name' }, group); text.textContent = lift.label;
+    liftElements.set(lift.id, { circle, text });
+    const label = document.createElement('label'); label.className = 'lift-option';
+    const input = document.createElement('input'); input.type = 'radio'; input.name = 'from'; input.value = lift.id; input.checked = lift.id === state.lift;
+    input.addEventListener('change', () => { state.lift = lift.id; reroute(); });
+    const span = document.createElement('span'); span.textContent = lift.label;
+    label.append(input, span); $('lift-options').append(label);
+  }
+
+  function updateURL() {
+    const url = new URL(location.href);
+    ['from', 'fromSlot', 'slot'].forEach(key => url.searchParams.delete(key));
+    if (state.mode === 'slot') url.searchParams.set('fromSlot', normalize($('origin').value));
+    else url.searchParams.set('from', state.lift);
+    const target = normalize($('destination').value);
+    if (target) url.searchParams.set('slot', target);
+    try { history.replaceState(null, '', url); } catch (_) { /* Some browsers restrict file URL history. */ }
+  }
+
+  function clearRoute() {
+    state.route = null; state.target = null;
+    casing.setAttribute('hidden', ''); blue.setAttribute('hidden', ''); targetPin.setAttribute('hidden', '');
+    arrows.replaceChildren(); cancelAnimationFrame(arrowsAnimation);
+    $('status').textContent = ''; $('status').classList.remove('error');
+    title.textContent = 'Basement 2 parking map, Pacific 1, 2 and 3 lifts.';
+  }
+
+  function error(input, message) {
+    clearRoute(); input.setAttribute('aria-invalid', 'true'); input.focus();
+    $('status').textContent = message; $('status').classList.add('error');
+    scale();
+  }
+  function getStart(validate = false) {
+    if (state.mode === 'lift') return lifts.get(state.lift);
+    const value = normalize($('origin').value);
+    $('origin').value = value;
+    if (slots.has(value)) return slots.get(value);
+    if (validate) error($('origin'), value ? `Spot ${value} isn't on the map.` : "Enter the spot you're starting from.");
+    return null;
+  }
+
+  function showRoute() {
+    [$('origin'), $('destination')].forEach(input => input.removeAttribute('aria-invalid'));
+    const start = getStart(true); state.start = start;
+    if (!start) { updateURL(); scale(); return; }
+    const value = normalize($('destination').value); $('destination').value = value;
+    if (!slots.has(value)) {
+      error($('destination'), value ? `Spot ${value} isn't on the map. Check the number painted on the floor.` : 'Enter your parking spot number.');
+      updateURL(); return;
+    }
+    const target = slots.get(value);
+    const route = router.route(point(start), point(target), state.mode === 'slot' ? { startRadius: 0 } : { exits: start.exits });
+    if (!route) { error($('destination'), 'A walking route to this spot is unavailable.'); updateURL(); return; }
+    state.route = route; state.target = target;
+    const d = pathData(route.points);
+    casing.setAttribute('d', d); blue.setAttribute('d', d);
+    casing.removeAttribute('hidden'); blue.removeAttribute('hidden'); targetPin.removeAttribute('hidden');
+    targetText.textContent = target.slot;
+    const startLabel = state.mode === 'lift' ? start.label : `spot ${start.slot}`;
+    $('status').classList.remove('error');
+    $('status').textContent = `Spot ${target.slot} · Zone ${target.zone}. From ${startLabel}, follow the blue line.`;
+    title.textContent = `Map with a route from ${startLabel} to spot ${target.slot} in zone ${target.zone}.`;
+    updateURL(); animateView(routeView(route.points)); animateArrows();
+  }
+
+  function reroute() {
+    $('origin').removeAttribute('aria-invalid');
+    state.start = getStart();
+    if (state.mode === 'slot' && !normalize($('origin').value)) {
+      clearRoute(); animateView(full); updateURL(); scale(); return;
+    }
+    if (normalize($('destination').value)) showRoute();
+    else { clearRoute(); updateURL(); scale(); }
+  }
+
+  function setMode(mode, focus = true) {
+    state.mode = mode;
+    const isSlot = mode === 'slot';
+    $('lift-picker').hidden = isSlot; $('origin-group').hidden = !isSlot;
+    $('destination-label').textContent = isSlot ? 'To spot number' : 'Parking spot number';
+    $('mode-toggle').textContent = isSlot ? 'Start from a lift instead' : 'Start from another spot instead';
+    $('mode-toggle').setAttribute('aria-expanded', String(isSlot));
+    if (focus) {
+      reroute();
+      (isSlot ? $('origin') : document.querySelector('input[name=from]:checked')).focus();
+    }
+  }
+
+  function routeView(points) {
+    const all = [...points, [points[0][0], points[0][1] - 400]];
+    let left = Math.min(...all.map(p => p[0])) - 220, top = Math.min(...all.map(p => p[1])) - 220;
+    let width = Math.max(...all.map(p => p[0])) + 220 - left;
+    let height = Math.max(...all.map(p => p[1])) + 220 - top;
+    if (width < 1400) { left -= (1400 - width) / 2; width = 1400; }
+    if (height < 840) { top -= (840 - height) / 2; height = 840; }
+    return [left, top, width, height];
+  }
+
+  function setView(view) {
+    state.view = view; svg.setAttribute('viewBox', view.join(' '));
+    $('whole-map').hidden = sameView(view, full); scale();
+  }
+  function animateView(to) {
+    cancelAnimationFrame(viewAnimation);
+    if (reduced.matches) { setView(to.slice()); return; }
+    const from = state.view.slice(), began = performance.now();
+    function frame(now) {
+      const t = Math.min(1, (now - began) / 450);
+      const eased = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      setView(from.map((n, i) => n + (to[i] - n) * eased));
+      if (t < 1) viewAnimation = requestAnimationFrame(frame);
+    }
+    viewAnimation = requestAnimationFrame(frame);
+  }
+
+  function scale() {
+    const width = svg.clientWidth || 1, height = svg.clientHeight || 1;
+    const upp = Math.max(state.view[2] / width, state.view[3] / height);
+    const zoom = Math.max(full[2] / width, full[3] / height) / upp;
+    const factor = Math.max(.5, Math.min(1, .5 + .5 * (zoom - 1) / 2));
+    const size = upp * factor;
+    for (const lift of data.lifts) {
+      const { circle, text } = liftElements.get(lift.id), ls = upp * Math.max(.85, factor);
+      circle.setAttribute('r', 7 * ls); circle.setAttribute('stroke-width', 3 * ls);
+      text.setAttribute('y', lift.y - 20 * ls); text.setAttribute('font-size', 16 * ls);
+      text.classList.toggle('selected', state.mode === 'lift' && state.lift === lift.id);
+    }
+    if (state.start) {
+      startPin.removeAttribute('hidden'); startPin.setAttribute('cx', state.start.x); startPin.setAttribute('cy', state.start.y);
+      startPin.setAttribute('r', 12 * size); startPin.setAttribute('stroke-width', 3 * size);
+    } else startPin.setAttribute('hidden', '');
+    if (state.target) {
+      const tf = state.route && !sameView(state.view, full) ? Math.max(.8, factor) : factor;
+      const ts = upp * tf;
+      targetPin.setAttribute('transform', `translate(${state.target.x},${state.target.y})`);
+      targetCircle.setAttribute('r', 19 * ts); targetCircle.setAttribute('stroke-width', 3 * ts);
+      targetText.setAttribute('font-size', 14 * ts); targetText.setAttribute('visibility', tf < .6 ? 'hidden' : 'visible');
+    }
+    casing.setAttribute('stroke-width', 16 * size); blue.setAttribute('stroke-width', 10 * size);
+    drawArrows(upp, factor);
+  }
+
+  function drawArrows(upp, factor, now = performance.now()) {
+    if (!state.route) return;
+    const unit = upp * factor, gap = 34 * unit;
+    const total = blue.getTotalLength();
+    const phase = reduced.matches ? gap / 2 : ((now / 1000) * 30 * unit) % gap;
+    const count = Math.ceil(total / gap);
+    while (arrows.children.length < count) el('path', { d: 'M-3,-3.5 L1.5,0 L-3,3.5', fill: 'none', stroke: 'white', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, arrows);
+    while (arrows.children.length > count) arrows.lastChild.remove();
+    [...arrows.children].forEach((arrow, i) => {
+      const d = i * gap + phase;
+      if (d > total) { arrow.setAttribute('visibility', 'hidden'); return; }
+      arrow.setAttribute('visibility', 'visible');
+      const p = blue.getPointAtLength(d), q = blue.getPointAtLength(Math.min(total, d + 1));
+      const before = blue.getPointAtLength(Math.max(0, d - 1));
+      const angle = Math.atan2(q.y - before.y, q.x - before.x) * 180 / Math.PI;
+      arrow.setAttribute('transform', `translate(${p.x},${p.y}) rotate(${angle}) scale(${unit})`);
+    });
+  }
+  function animateArrows() {
+    cancelAnimationFrame(arrowsAnimation);
+    if (reduced.matches) { scale(); return; }
+    function frame() {
+      if (!state.route) return;
+      scale(); arrowsAnimation = requestAnimationFrame(frame);
+    }
+    arrowsAnimation = requestAnimationFrame(frame);
+  }
+
+  $('route-form').addEventListener('submit', event => { event.preventDefault(); showRoute(); });
+  $('origin').addEventListener('input', reroute);
+  $('mode-toggle').addEventListener('click', () => setMode(state.mode === 'lift' ? 'slot' : 'lift'));
+  $('show-numbers').addEventListener('change', event => numbers.setAttribute('visibility', event.target.checked ? 'visible' : 'hidden'));
+  $('whole-map').addEventListener('click', () => animateView(full));
+  new ResizeObserver(scale).observe(svg);
+  reduced.addEventListener('change', () => { cancelAnimationFrame(viewAnimation); setView(state.view); animateArrows(); });
+
+  const query = new URLSearchParams(location.search);
+  if (lifts.has(query.get('from'))) state.lift = query.get('from');
+  for (const input of document.querySelectorAll('input[name=from]')) input.checked = input.value === state.lift;
+  if (query.has('fromSlot')) { setMode('slot', false); $('origin').value = query.get('fromSlot'); }
+  if (query.has('slot')) $('destination').value = query.get('slot');
+  state.start = getStart(); setView(full.slice());
+  if (query.has('slot')) showRoute();
+  else if (query.has('from') || query.has('fromSlot')) $('destination').focus();
+})();

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b3d91">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b3d91'/%3E%3Ctext x='16' y='24' fill='white' text-anchor='middle' font-family='sans-serif' font-size='25' font-weight='bold'%3EP%3C/text%3E%3C/svg%3E">
+  <meta name="description" content="Find a walking route from the Pacific lifts or another parking spot in Basement 2 at Prestige Tech Pacific.">
+  <title>Find my parking spot · Prestige Tech Pacific</title>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script src="data.js" defer></script>
+  <script src="router.js" defer></script>
+  <script src="app.js?v=3" defer></script>
+</head>
+<body>
+  <header><div><h1>Find my parking spot</h1><p>Prestige Tech Pacific · Basement 2 (B2)</p></div></header>
+  <main>
+    <form id="route-form" class="card" novalidate>
+      <fieldset id="lift-picker"><legend>I'm at</legend><div id="lift-options" class="lift-grid"></div></fieldset>
+      <div id="origin-group" hidden><label for="origin">From spot number</label><input id="origin" name="fromSlot" type="text" inputmode="numeric" autocomplete="off" list="slot-options" placeholder="e.g. 45" aria-describedby="status"></div>
+      <div><label id="destination-label" for="destination">Parking spot number</label><input id="destination" name="slot" type="text" inputmode="numeric" autocomplete="off" list="slot-options" placeholder="e.g. 121" aria-describedby="input-hint status"></div>
+      <button id="mode-toggle" class="text-button" type="button" aria-controls="origin-group lift-picker" aria-expanded="false">Start from another spot instead</button>
+      <button id="show-route" class="primary" type="submit">Show route</button>
+      <p id="input-hint" class="hint">The number painted on the floor of your spot.</p>
+      <datalist id="slot-options"></datalist>
+    </form>
+    <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
+    <section class="card map-card" aria-label="Parking map">
+      <svg id="map" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="map-title" preserveAspectRatio="xMidYMid meet"><title id="map-title">Basement 2 parking map, Pacific 1, 2 and 3 lifts.</title></svg>
+      <div class="map-controls">
+        <label class="checkbox-label"><input id="show-numbers" type="checkbox">Show spot numbers</label>
+        <button id="whole-map" class="secondary" type="button" hidden>Show whole map</button>
+      </div>
+    </section>
+    <ul class="legend" aria-label="Map legend">
+      <li><span class="key key-start" aria-hidden="true"></span>You are here</li>
+      <li><span class="key key-lift" aria-hidden="true"></span>Lifts</li>
+      <li><span class="key key-route" aria-hidden="true"></span>Your route</li>
+      <li><span class="key key-target" aria-hidden="true"></span>Your spot</li>
+      <li><span class="key key-lane" aria-hidden="true"></span>Driving lane</li>
+    </ul>
+    <noscript><p class="card">Enable JavaScript to find a route on this map.</p></noscript>
+  </main>
+</body>
+</html>
