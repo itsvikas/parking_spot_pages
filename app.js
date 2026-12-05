@@ -14,6 +14,8 @@
   const NS = 'http://www.w3.org/2000/svg';
   let viewAnimation = 0, arrowsAnimation = 0;
   let touchClickDeadline = 0;
+  const panel = $('route-panel');
+  let panelSnapshot = null;
   // A list hidden on touch release can expose a button under the same finger.
   // Consume that gesture's later click before it reaches the exposed control.
   document.addEventListener('pointerdown', () => { touchClickDeadline = 0; }, true);
@@ -91,11 +93,42 @@
     updateViewControl();
   }
 
-  function error(input, message) {
-    clearRoute(); input.setAttribute('aria-invalid', 'true'); input.focus();
+  function openPanel() {
+    if (panel.open) return;
+    panelSnapshot = { mode: state.mode, lift: state.lift, origin: $('origin').value, destination: $('destination').value, status: $('status').textContent, error: $('status').classList.contains('error') };
+    $('panel-error').textContent = '';
+    panel.showModal();
+    resizePanel();
+    // Opening the sheet must not summon the phone keyboard automatically.
+    (state.mode === 'slot' ? $('origin-toggle') : document.querySelector('input[name=from]:checked')).focus({ preventScroll: true });
+  }
+  function closePanel(discard = false) {
+    if (!panel.open) return;
     pickers.forEach(picker => picker.close());
-    $('status').textContent = message; $('status').classList.add('error');
-    scale();
+    if (discard && panelSnapshot) {
+      state.lift = panelSnapshot.lift;
+      $('origin').value = panelSnapshot.origin; $('destination').value = panelSnapshot.destination;
+      setMode(panelSnapshot.mode, false);
+      for (const input of document.querySelectorAll('input[name=from]')) input.checked = input.value === state.lift;
+      $('status').textContent = panelSnapshot.status;
+      $('status').classList.toggle('error', panelSnapshot.error);
+      scale();
+    }
+    [$('origin'), $('destination')].forEach(input => input.removeAttribute('aria-invalid'));
+    $('panel-error').textContent = ''; panelSnapshot = null;
+    panel.close(); $('edit-route').focus({ preventScroll: true });
+  }
+  function resizePanel() {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    panel.style.maxHeight = `${Math.max(120, viewport.height - 16)}px`;
+    panel.style.top = `${viewport.offsetTop + 8}px`;
+  }
+  function error(input, message) {
+    if (!panel.open) openPanel();
+    input.setAttribute('aria-invalid', 'true'); input.focus();
+    pickers.forEach(picker => picker.close());
+    $('panel-error').textContent = message;
   }
   function getStart(validate = false) {
     if (state.mode === 'lift') return lifts.get(state.lift);
@@ -109,17 +142,17 @@
   function showRoute() {
     pickers.forEach(picker => picker.close());
     [$('origin'), $('destination')].forEach(input => input.removeAttribute('aria-invalid'));
-    const start = getStart(true); state.start = start;
-    if (!start) { updateURL(); scale(); return; }
+    const start = getStart(true);
+    if (!start) return;
     const value = normalize($('destination').value); $('destination').value = value;
     if (!slots.has(value)) {
       error($('destination'), value ? `Spot ${value} isn't on the map. Check the number painted on the floor.` : 'Enter your parking spot number.');
-      updateURL(); return;
+      return;
     }
     const target = slots.get(value);
     const route = router.route(point(start), point(target), state.mode === 'slot' ? { startRadius: 0 } : { exits: start.exits });
-    if (!route) { error($('destination'), 'A walking route to this spot is unavailable.'); updateURL(); return; }
-    state.route = route; state.target = target;
+    if (!route) { error($('destination'), 'A walking route to this spot is unavailable.'); return; }
+    state.start = start; state.route = route; state.target = target;
     const d = pathData(route.points);
     casing.setAttribute('d', d); blue.setAttribute('d', d);
     casing.removeAttribute('hidden'); blue.removeAttribute('hidden'); targetPin.removeAttribute('hidden');
@@ -130,14 +163,16 @@
     title.textContent = `Map with a route from ${startLabel} to spot ${target.slot} in zone ${target.zone}.`;
     state.focusView = routeView(route.points);
     updateURL(); animateView(state.focusView); animateArrows();
+    $('edit-route').textContent = 'Edit route'; closePanel();
   }
 
   function selectionChanged() {
-    // Form values are drafts until Show route is submitted. Clear stale guidance
-    // without calculating a route or moving the current map view.
+    // Selections are drafts until Show route is submitted. No edit calculates
+    // a route or changes the current map framing.
     [$('origin'), $('destination')].forEach(input => input.removeAttribute('aria-invalid'));
-    state.start = null;
-    clearRoute(); scale();
+    $('panel-error').textContent = '';
+    // Drafts in the sheet leave the displayed route intact until submission.
+    if (!panel.open) { state.start = null; clearRoute(); scale(); }
   }
 
   function setMode(mode, focus = true) {
@@ -251,10 +286,10 @@
   function createSpotPicker(id) {
     const input = $(id), toggle = $(`${id}-toggle`), popup = $(`${id}-popup`), list = $(`${id}-list`), count = $(`${id}-count`);
     let matches = spotIds.slice(), active = -1, showingAll = true;
-    let press = null, selecting = false, togglePress = false, suppressClick = false;
+    let press = null, selecting = false, togglePress = false, suppressClick = false, panelPress = false;
     function close() {
       popup.hidden = true; input.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-expanded', 'false');
-      input.removeAttribute('aria-activedescendant'); active = -1; press = null; togglePress = false;
+      input.removeAttribute('aria-activedescendant'); active = -1; press = null; togglePress = false; panelPress = false;
     }
     function select(value, restoreFocus = true) {
       selecting = true; input.value = value; close();
@@ -310,8 +345,8 @@
     }
     input.addEventListener('focus', () => { if (!selecting && popup.hidden) open(); });
     input.addEventListener('input', () => { if (!selecting) open(false); });
-    input.addEventListener('blur', event => { if (event.relatedTarget !== toggle && !press && !togglePress) close(); });
-    toggle.addEventListener('blur', event => { if (event.relatedTarget !== input && !press && !togglePress) close(); });
+    input.addEventListener('blur', event => { if (event.relatedTarget !== toggle && !press && !togglePress && !panelPress) close(); });
+    toggle.addEventListener('blur', event => { if (event.relatedTarget !== input && !press && !togglePress && !panelPress) close(); });
     toggle.addEventListener('pointerdown', event => {
       togglePress = true;
       if (event.pointerType === 'mouse') event.preventDefault();
@@ -321,10 +356,19 @@
       const hide = !popup.hidden && showingAll; togglePress = false; input.focus(); hide ? close() : open();
     });
     document.addEventListener('pointerdown', event => {
-      if (![input, toggle, popup, list].some(element => element === event.target || element.contains(event.target))) close();
+      if (![input, toggle, popup, list].some(element => element === event.target || element.contains(event.target))) {
+        // An inline list must not collapse and move the pressed sheet button
+        // before its click arrives (notably Show route after typing).
+        if (panel.open && panel.contains(event.target)) panelPress = true;
+        else close();
+      }
     });
+    document.addEventListener('click', () => { if (panelPress) close(); });
     input.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { event.preventDefault(); close(); return; }
+      if (event.key === 'Escape') {
+        if (!popup.hidden) { event.preventDefault(); close(); }
+        return; // With no suggestions open, let native Escape dismiss the dialog.
+      }
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault(); if (popup.hidden) open();
         highlight(active < 0 ? (event.key === 'ArrowDown' ? 0 : matches.length - 1) : active + (event.key === 'ArrowDown' ? 1 : -1));
@@ -340,6 +384,14 @@
 
   for (const id of ['origin', 'destination']) $(id).addEventListener('input', selectionChanged);
   for (const id of ['origin', 'destination']) pickers.push(createSpotPicker(id));
+  $('edit-route').addEventListener('click', openPanel);
+  $('close-panel').addEventListener('click', () => closePanel(true));
+  panel.addEventListener('cancel', event => { event.preventDefault(); closePanel(true); });
+  panel.addEventListener('click', event => { if (event.target === panel) closePanel(true); });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', resizePanel);
+    window.visualViewport.addEventListener('scroll', resizePanel);
+  }
   $('route-form').addEventListener('submit', event => { event.preventDefault(); showRoute(); });
   $('mode-toggle').addEventListener('click', () => setMode(state.mode === 'lift' ? 'slot' : 'lift'));
   $('show-numbers').addEventListener('change', event => numbers.setAttribute('visibility', event.target.checked ? 'visible' : 'hidden'));
@@ -354,5 +406,5 @@
   if (query.has('slot')) $('destination').value = query.get('slot');
   state.start = getStart(); setView(full.slice());
   if (query.has('slot')) showRoute();
-  else if (query.has('from') || query.has('fromSlot')) $('destination').focus();
+  else openPanel();
 })();

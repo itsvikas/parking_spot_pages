@@ -68,3 +68,27 @@ button{font:inherit;cursor:pointer;border-radius:8px;min-height:44px}
 .spot-list li{min-height:44px;padding:10px 12px;cursor:pointer;line-height:24px}
 .spot-list li:hover,.spot-list li.active{background:#e8f0fe;color:var(--brand)}
 .spot-list li[aria-selected=true]{font-weight:700}
+
+/* Map workspace and top route-selection sheet. */
+body{height:100vh;height:100dvh;display:flex;flex-direction:column}
+header{flex:none}
+main{width:100%;max-width:1440px;flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.route-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
+.route-toolbar .status{margin:0;font-size:.8125rem}
+#edit-route{flex-shrink:0;margin-left:auto;min-width:108px;font-weight:600}
+.map-card{flex:1;min-height:120px;display:flex;flex-direction:column;margin:0}
+#map{flex:1;min-height:0;height:100%;max-height:none;aspect-ratio:auto}
+.map-controls{flex:none}
+.legend{flex:none;margin:0;font-size:.75rem;gap:4px 12px}
+#route-panel{position:fixed;top:8px;left:0;right:0;bottom:auto;margin:0 auto;width:calc(100% - 16px);max-width:580px;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);padding:0;border:0;border-radius:12px;box-shadow:0 12px 48px rgb(0 0 0 / .25);overflow:auto;overscroll-behavior:contain;color:var(--ink);background:white}
+#route-panel::backdrop{background:rgb(15 23 42 / .45)}
+#route-panel[open]{animation:panel-enter .18s ease-out}
+.panel-header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;background:white;padding:12px 14px;border-bottom:1px solid #e5e7eb}
+.panel-header h2{font-size:1.125rem;margin:0}
+#route-panel form.card{box-shadow:none;border-radius:0}
+#route-panel .spot-popup{position:static;margin-top:4px;box-shadow:none}
+#route-panel .spot-list{max-height:min(200px,28vh);max-height:min(200px,28dvh)}
+#panel-error{margin:0}
+@keyframes panel-enter{from{transform:translateY(-12px);opacity:0}to{transform:translateY(0);opacity:1}}
+@media(max-width:600px){header{padding:8px 12px}h1{font-size:1.0625rem}header p{font-size:.75rem}main{padding:8px}.route-toolbar{gap:8px}.route-toolbar .status{font-size:.75rem}.legend{gap:3px 10px;font-size:.6875rem}}
+@media(prefers-reduced-motion:reduce){#route-panel[open]{animation:none}}

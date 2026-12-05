@@ -7,35 +7,44 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b3d91'/%3E%3Ctext x='16' y='24' fill='white' text-anchor='middle' font-family='sans-serif' font-size='25' font-weight='bold'%3EP%3C/text%3E%3C/svg%3E">
   <meta name="description" content="Find a walking route from the Pacific lifts or another parking spot in Basement 2 at Prestige Tech Pacific.">
   <title>Find my parking spot · Prestige Tech Pacific</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <script src="data.js" defer></script>
   <script src="router.js" defer></script>
-  <script src="app.js?v=8" defer></script>
+  <script src="app.js?v=9" defer></script>
 </head>
 <body>
   <header><div><h1>Find my parking spot</h1><p>Prestige Tech Pacific · Basement 2 (B2)</p></div></header>
   <main>
+    <div class="route-toolbar">
+      <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
+      <button id="edit-route" class="secondary" type="button" aria-haspopup="dialog" aria-controls="route-panel">Choose route</button>
+    </div>
+    <dialog id="route-panel" aria-labelledby="panel-title">
+    <div class="panel-content">
+      <div class="panel-header"><h2 id="panel-title">Choose your route</h2><button id="close-panel" class="secondary" type="button" aria-label="Close route selections">Close</button></div>
     <form id="route-form" class="card" novalidate>
       <fieldset id="lift-picker"><legend>I'm at</legend><div id="lift-options" class="lift-grid"></div></fieldset>
       <div id="origin-group" hidden>
         <label for="origin">From spot number</label>
         <div class="spot-picker">
-          <div class="spot-input"><input id="origin" name="fromSlot" type="text" role="combobox" inputmode="numeric" autocomplete="off" aria-autocomplete="list" aria-controls="origin-list" aria-expanded="false" placeholder="e.g. 45" aria-describedby="status"><button id="origin-toggle" class="spot-toggle" type="button" aria-label="Show all starting spots" aria-controls="origin-list" aria-expanded="false"><span aria-hidden="true">▾</span></button></div>
+          <div class="spot-input"><input id="origin" name="fromSlot" type="text" role="combobox" inputmode="numeric" autocomplete="off" aria-autocomplete="list" aria-controls="origin-list" aria-expanded="false" placeholder="e.g. 45" aria-describedby="panel-error"><button id="origin-toggle" class="spot-toggle" type="button" aria-label="Show all starting spots" aria-controls="origin-list" aria-expanded="false"><span aria-hidden="true">▾</span></button></div>
           <div id="origin-popup" class="spot-popup" hidden><p id="origin-count" class="spot-count"></p><ul id="origin-list" class="spot-list" role="listbox" aria-label="Starting spots"></ul></div>
         </div>
       </div>
       <div>
         <label id="destination-label" for="destination">Parking spot number</label>
         <div class="spot-picker">
-          <div class="spot-input"><input id="destination" name="slot" type="text" role="combobox" inputmode="numeric" autocomplete="off" aria-autocomplete="list" aria-controls="destination-list" aria-expanded="false" placeholder="e.g. 121" aria-describedby="input-hint status"><button id="destination-toggle" class="spot-toggle" type="button" aria-label="Show all parking spots" aria-controls="destination-list" aria-expanded="false"><span aria-hidden="true">▾</span></button></div>
+          <div class="spot-input"><input id="destination" name="slot" type="text" role="combobox" inputmode="numeric" autocomplete="off" aria-autocomplete="list" aria-controls="destination-list" aria-expanded="false" placeholder="e.g. 121" aria-describedby="input-hint panel-error"><button id="destination-toggle" class="spot-toggle" type="button" aria-label="Show all parking spots" aria-controls="destination-list" aria-expanded="false"><span aria-hidden="true">▾</span></button></div>
           <div id="destination-popup" class="spot-popup" hidden><p id="destination-count" class="spot-count"></p><ul id="destination-list" class="spot-list" role="listbox" aria-label="Parking spots"></ul></div>
         </div>
       </div>
       <button id="mode-toggle" class="text-button" type="button" aria-controls="origin-group lift-picker" aria-expanded="false">Start from another spot instead</button>
+      <p id="panel-error" class="status error" role="alert" aria-atomic="true"></p>
       <button id="show-route" class="primary" type="submit">Show route</button>
       <p id="input-hint" class="hint">The number painted on the floor of your spot.</p>
     </form>
-    <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
+    </div>
+    </dialog>
     <section class="card map-card" aria-label="Parking map">
       <svg id="map" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="map-title" preserveAspectRatio="xMidYMid meet"><title id="map-title">Basement 2 parking map, Pacific 1, 2 and 3 lifts.</title></svg>
       <div class="map-controls">
