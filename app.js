@@ -41,6 +41,7 @@
   const liftLayer = decorative();
   const markers = decorative();
   const startPin = el('circle', { fill: '#137333', stroke: 'white', hidden: '' }, markers);
+  const startNumber = el('text', { id: 'start-number', fill: '#137333', stroke: 'white', 'paint-order': 'stroke', 'stroke-linejoin': 'round', 'text-anchor': 'middle', 'font-weight': '700', hidden: '' }, markers);
   const targetPin = el('g', { hidden: '' }, markers);
   const targetCircle = el('circle', { fill: '#c5221f', stroke: 'white' }, targetPin);
   const targetText = el('text', { fill: 'white', 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-weight': '700' }, targetPin);
@@ -66,7 +67,7 @@
     liftElements.set(lift.id, { circle, text });
     const label = document.createElement('label'); label.className = 'lift-option';
     const input = document.createElement('input'); input.type = 'radio'; input.name = 'from'; input.value = lift.id; input.checked = lift.id === state.lift;
-    input.addEventListener('change', () => { state.lift = lift.id; reroute(); });
+    input.addEventListener('change', () => { state.lift = lift.id; selectionChanged(); });
     const span = document.createElement('span'); span.textContent = lift.label;
     label.append(input, span); $('lift-options').append(label);
   }
@@ -131,14 +132,12 @@
     updateURL(); animateView(state.focusView); animateArrows();
   }
 
-  function reroute() {
-    $('origin').removeAttribute('aria-invalid');
-    state.start = getStart();
-    if (state.mode === 'slot' && !normalize($('origin').value)) {
-      clearRoute(); animateView(full); updateURL(); scale(); return;
-    }
-    if (normalize($('destination').value)) showRoute();
-    else { clearRoute(); updateURL(); scale(); }
+  function selectionChanged() {
+    // Form values are drafts until Show route is submitted. Clear stale guidance
+    // without calculating a route or moving the current map view.
+    [$('origin'), $('destination')].forEach(input => input.removeAttribute('aria-invalid'));
+    state.start = null;
+    clearRoute(); scale();
   }
 
   function setMode(mode, focus = true) {
@@ -150,7 +149,7 @@
     $('mode-toggle').textContent = isSlot ? 'Start from a lift instead' : 'Start from another spot instead';
     $('mode-toggle').setAttribute('aria-expanded', String(isSlot));
     if (focus) {
-      reroute();
+      selectionChanged();
       (isSlot ? $('origin') : document.querySelector('input[name=from]:checked')).focus();
     }
   }
@@ -205,6 +204,11 @@
       startPin.removeAttribute('hidden'); startPin.setAttribute('cx', state.start.x); startPin.setAttribute('cy', state.start.y);
       startPin.setAttribute('r', 12 * size); startPin.setAttribute('stroke-width', 3 * size);
     } else startPin.setAttribute('hidden', '');
+    if (state.route && state.start && state.start.slot) {
+      startNumber.removeAttribute('hidden'); startNumber.textContent = state.start.slot;
+      startNumber.setAttribute('x', state.start.x); startNumber.setAttribute('y', state.start.y - 22 * upp);
+      startNumber.setAttribute('font-size', 14 * upp); startNumber.setAttribute('stroke-width', 4 * upp);
+    } else startNumber.setAttribute('hidden', '');
     if (state.target) {
       const tf = state.route && !sameView(state.view, full) ? Math.max(.8, factor) : factor;
       const ts = upp * tf;
@@ -334,7 +338,7 @@
     render(true); return { close };
   }
 
-  $('origin').addEventListener('input', reroute);
+  for (const id of ['origin', 'destination']) $(id).addEventListener('input', selectionChanged);
   for (const id of ['origin', 'destination']) pickers.push(createSpotPicker(id));
   $('route-form').addEventListener('submit', event => { event.preventDefault(); showRoute(); });
   $('mode-toggle').addEventListener('click', () => setMode(state.mode === 'lift' ? 'slot' : 'lift'));
