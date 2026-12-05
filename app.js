@@ -13,6 +13,16 @@
   const pickers = [];
   const NS = 'http://www.w3.org/2000/svg';
   let viewAnimation = 0, arrowsAnimation = 0;
+  let touchClickDeadline = 0;
+  // A list hidden on touch release can expose a button under the same finger.
+  // Consume that gesture's later click before it reaches the exposed control.
+  document.addEventListener('pointerdown', () => { touchClickDeadline = 0; }, true);
+  document.addEventListener('click', event => {
+    if (!touchClickDeadline || performance.now() > touchClickDeadline) return;
+    if (event.detail === 0 && !event.pointerType) return; // Keyboard/assistive activation.
+    touchClickDeadline = 0;
+    event.preventDefault(); event.stopImmediatePropagation();
+  }, true);
 
   function el(name, attributes = {}, parent = svg) {
     const element = document.createElementNS(NS, name);
@@ -272,7 +282,10 @@
           const tap = press, moved = tap.moved || Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 10 || Math.abs(list.scrollTop - tap.scroll) > 1;
           press = null; suppressClick = moved;
           // Touch selection must not depend on a later synthesized mouse click.
-          if (!moved && (tap.type === 'touch' || tap.type === 'pen')) select(value, false);
+          if (!moved && (tap.type === 'touch' || tap.type === 'pen')) {
+            touchClickDeadline = performance.now() + 800;
+            select(value, false);
+          }
         });
         option.addEventListener('pointercancel', () => { press = null; suppressClick = true; });
         option.addEventListener('click', () => {
