@@ -237,9 +237,16 @@
   function createSpotPicker(id) {
     const input = $(id), toggle = $(`${id}-toggle`), popup = $(`${id}-popup`), list = $(`${id}-list`), count = $(`${id}-count`);
     let matches = spotIds.slice(), active = -1, showingAll = true;
+    let press = null, selecting = false, togglePress = false, suppressClick = false;
     function close() {
       popup.hidden = true; input.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-expanded', 'false');
-      input.removeAttribute('aria-activedescendant'); active = -1;
+      input.removeAttribute('aria-activedescendant'); active = -1; press = null; togglePress = false;
+    }
+    function select(value, restoreFocus = true) {
+      selecting = true; input.value = value; close();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      if (restoreFocus) input.focus({ preventScroll: true });
+      close(); selecting = false;
     }
     function render(all) {
       showingAll = all;
@@ -251,9 +258,25 @@
         const option = document.createElement('li'); option.id = `${id}-option-${value}`;
         option.setAttribute('role', 'option'); option.setAttribute('aria-selected', String(normalize(input.value) === value));
         option.textContent = value;
-        option.addEventListener('pointerdown', event => event.preventDefault());
+        option.addEventListener('pointerdown', event => {
+          if (event.isPrimary === false || event.button > 0) return;
+          press = { id: event.pointerId, type: event.pointerType, x: event.clientX, y: event.clientY, scroll: list.scrollTop, moved: false };
+          suppressClick = false;
+          if (event.pointerType === 'mouse') event.preventDefault();
+        });
+        option.addEventListener('pointermove', event => {
+          if (press && event.pointerId === press.id && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) press.moved = true;
+        });
+        option.addEventListener('pointerup', event => {
+          if (!press || event.pointerId !== press.id) return;
+          const tap = press, moved = tap.moved || Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 10 || Math.abs(list.scrollTop - tap.scroll) > 1;
+          press = null; suppressClick = moved;
+          // Touch selection must not depend on a later synthesized mouse click.
+          if (!moved && (tap.type === 'touch' || tap.type === 'pen')) select(value, false);
+        });
+        option.addEventListener('pointercancel', () => { press = null; suppressClick = true; });
         option.addEventListener('click', () => {
-          input.value = value; input.focus(); input.dispatchEvent(new Event('input', { bubbles: true })); close();
+          if (!popup.hidden && !suppressClick) select(value);
         });
         list.append(option);
       }
@@ -268,13 +291,20 @@
       [...list.children].forEach((option, i) => option.classList.toggle('active', i === active));
       const option = list.children[active]; input.setAttribute('aria-activedescendant', option.id); option.scrollIntoView({ block: 'nearest' });
     }
-    input.addEventListener('focus', () => open());
-    input.addEventListener('input', () => open(false));
-    input.addEventListener('blur', event => { if (event.relatedTarget !== toggle) close(); });
-    toggle.addEventListener('blur', event => { if (event.relatedTarget !== input) close(); });
-    toggle.addEventListener('pointerdown', event => event.preventDefault());
+    input.addEventListener('focus', () => { if (!selecting && popup.hidden) open(); });
+    input.addEventListener('input', () => { if (!selecting) open(false); });
+    input.addEventListener('blur', event => { if (event.relatedTarget !== toggle && !press && !togglePress) close(); });
+    toggle.addEventListener('blur', event => { if (event.relatedTarget !== input && !press && !togglePress) close(); });
+    toggle.addEventListener('pointerdown', event => {
+      togglePress = true;
+      if (event.pointerType === 'mouse') event.preventDefault();
+    });
+    toggle.addEventListener('pointercancel', () => { togglePress = false; });
     toggle.addEventListener('click', () => {
-      const hide = !popup.hidden && showingAll; input.focus(); hide ? close() : open();
+      const hide = !popup.hidden && showingAll; togglePress = false; input.focus(); hide ? close() : open();
+    });
+    document.addEventListener('pointerdown', event => {
+      if (![input, toggle, popup, list].some(element => element === event.target || element.contains(event.target))) close();
     });
     input.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); close(); return; }
@@ -284,7 +314,7 @@
       } else if (!popup.hidden && active >= 0 && (event.key === 'Home' || event.key === 'End')) {
         event.preventDefault(); highlight(event.key === 'Home' ? 0 : matches.length - 1);
       } else if (!popup.hidden && event.key === 'Enter') {
-        if (active >= 0) { event.preventDefault(); list.children[active].dispatchEvent(new Event('click')); }
+        if (active >= 0) { event.preventDefault(); select(matches[active]); }
         else close();
       } else if (event.key === 'Tab') close();
     });
