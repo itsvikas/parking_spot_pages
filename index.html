@@ -72,5 +72,20 @@
     </footer>
     <noscript><p class="card">Enable JavaScript to find a route on this map.</p></noscript>
   </main>
+  <script id="optional-analytics">
+    // Start optional counting only after the page and map assets have loaded.
+    // The parking app never waits for this script or its reporting requests.
+    window.addEventListener('load', function () {
+      if (location.hostname !== 'itsvikas.github.io') return;
+      try {
+        const beacon = document.createElement('script');
+        beacon.type = 'module';
+        beacon.async = true;
+        beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+        beacon.setAttribute('data-cf-beacon', JSON.stringify({ token: '7faaf56210494f3da48f275211a05d21', spa: false }));
+        document.body.append(beacon);
+      } catch (_) { /* Analytics is optional; the parking app stays independent. */ }
+    }, { once: true });
+  </script>
 </body>
 </html>
