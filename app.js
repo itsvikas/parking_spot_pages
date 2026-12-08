@@ -209,15 +209,17 @@
   function routeView(points, angle) {
     const start = points[0], rotated = points.map(p => rotatePoint(p, start, angle));
     const aspect = (svg.clientWidth || 936) / (svg.clientHeight || 702);
-    const padding = 180, startFraction = .78;
-    // Frame every route point, including bends behind the start. Extra space
-    // ahead keeps the start in the lower quarter without clipping the route.
-    let width = Math.max(1400, 2 * (Math.max(...rotated.map(p => Math.abs(p[0] - start[0]))) + padding));
-    let height = Math.max(840,
-      (start[1] - Math.min(...rotated.map(p => p[1])) + padding) / startFraction,
-      (Math.max(...rotated.map(p => p[1])) - start[1] + padding) / (1 - startFraction));
+    const padding = 140, startFraction = .78;
+    const minX = Math.min(...rotated.map(p => p[0])), maxX = Math.max(...rotated.map(p => p[0]));
+    const minY = Math.min(...rotated.map(p => p[1])), maxY = Math.max(...rotated.map(p => p[1]));
+    // Fit the actual route first. Prefer a low, centered origin only within
+    // that frame; a return bend must not force a mostly empty, zoomed-out view.
+    let width = Math.max(900, maxX - minX + 2 * padding);
+    let height = Math.max(650, maxY - minY + 2 * padding);
     width = Math.max(width, height * aspect); height = width / aspect;
-    return [start[0] - width / 2, start[1] - height * startFraction, width, height];
+    const left = Math.max(maxX + padding - width, Math.min(minX - padding, start[0] - width / 2));
+    const top = Math.max(maxY + padding - height, Math.min(minY - padding, start[1] - height * startFraction));
+    return [left, top, width, height];
   }
   function resizeMap() {
     if (state.route) {
