@@ -4,13 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b3d91">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b3d91'/%3E%3Ctext x='16' y='24' fill='white' text-anchor='middle' font-family='sans-serif' font-size='25' font-weight='bold'%3EP%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="icons/parking.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/parking-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <meta name="description" content="Find a walking route from the Pacific lifts or another parking spot in Basement 2 at Prestige Tech Pacific.">
   <title>Find my parking spot · Prestige Tech Pacific</title>
   <link rel="stylesheet" href="style.css?v=6">
   <script src="data.js?v=6" defer></script>
   <script src="router.js" defer></script>
   <script src="app.js?v=15" defer></script>
+  <script src="offline.js" defer></script>
 </head>
 <body>
   <header><div><h1>Find my parking spot</h1><p>Prestige Tech Pacific · Basement 2 (B2)</p></div></header>
@@ -42,6 +45,7 @@
       <p id="panel-error" class="status error" role="alert" aria-atomic="true"></p>
       <button id="show-route" class="primary" type="submit">Show route</button>
       <p id="input-hint" class="hint">The number painted on the floor of your spot.</p>
+      <p id="offline-status" class="hint" role="status">Preparing the offline map. Keep this page open until it’s ready.</p>
     </form>
     </div>
     </dialog>
@@ -76,7 +80,7 @@
     // Start optional counting only after the page and map assets have loaded.
     // The parking app never waits for this script or its reporting requests.
     window.addEventListener('load', function () {
-      if (location.hostname !== 'itsvikas.github.io') return;
+      if (location.hostname !== 'itsvikas.github.io' || !navigator.onLine) return;
       try {
         const beacon = document.createElement('script');
         beacon.type = 'module';
