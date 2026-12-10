@@ -4,11 +4,11 @@ Find a walking route from a Pacific lift or another numbered spot at Prestige Te
 
 ## Use it on a phone without a signal
 
-1. **Before going downstairs**, open the app once on Wi‑Fi or mobile data in Safari or Chrome (not private browsing). In **Choose route**, wait for **Ready for offline use.** It saves the whole map, not just the route you looked at.
+1. **Before going downstairs**, open the app once on Wi‑Fi or mobile data in Safari or Chrome (not private browsing). In **Choose route**, the grey banner means the download is in progress. Wait for the green check and **Ready for offline use.** It saves the whole map, not just the route you looked at.
 2. Bookmark the page, or add it to your Home Screen (iPhone: Safari → Share → Add to Home Screen; Android: Chrome → menu → Add to Home screen or Install app). If using the Home Screen icon, **open it once while online** and check the ready message there too. A standalone app can have separate storage from the browser.
 3. In the basement, reopen it **the same way**. Choose your lift or starting spot, enter the cab’s spot number, and tap **Show route**. Route bookmarks with `?from=…&slot=…` or `?fromSlot=…&slot=…` also work offline.
 
-The first download needs a connection. If you clear site data, switch browsers, or the phone reclaims storage, repeat setup online. If setup fails, the online map still works; reconnect, check free space, and reload.
+The first download needs a connection. If you clear site data, switch browsers, or the phone reclaims storage, repeat setup online. A red warning means offline setup failed or isn’t available. Follow the message in the banner; you can still use the map while connected.
 
 ## Try the change locally (no deployment)
 

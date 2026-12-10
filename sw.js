@@ -1,13 +1,13 @@
 /* Bump the version whenever a file in the offline map changes. */
 const scope = self.registration.scope;
 const prefix = `parking-spot-map:${scope}:`;
-const cacheName = `${prefix}v1`;
+const cacheName = `${prefix}v2`;
 const url = path => new URL(path, scope).href;
 const entry = url('index.html');
 const pages = new Set([scope, entry]);
 const assets = new Set([
-  'index.html', 'style.css?v=6', 'data.js?v=6', 'router.js', 'app.js?v=15',
-  'map.png', 'offline.js', 'manifest.webmanifest',
+  'index.html', 'style.css?v=7', 'data.js?v=6', 'router.js', 'app.js?v=15',
+  'map.png', 'offline.js?v=2', 'manifest.webmanifest',
   'icons/parking.svg', 'icons/parking-192.png', 'icons/parking-512.png'
 ].map(url));
 

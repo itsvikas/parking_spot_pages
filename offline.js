@@ -1,8 +1,14 @@
 (async function () {
   'use strict';
   const status = document.getElementById('offline-status');
+  const message = document.getElementById('offline-message');
+  function setStatus(state, text) {
+    status.dataset.state = state;
+    message.textContent = text;
+  }
+
   if (!window.isSecureContext || !('serviceWorker' in navigator) || location.protocol === 'file:') {
-    status.textContent = 'Offline setup isn’t available here. Open the HTTPS site in Safari or Chrome.';
+    setStatus('error', 'Offline setup isn’t available here. Open the HTTPS site in Safari or Chrome.');
     return;
   }
 
@@ -13,8 +19,8 @@
       const worker = registration.active || registration.installing || registration.waiting;
       if (!worker) return;
       function report() {
-        if (worker.state === 'activated') status.textContent = 'Ready for offline use.';
-        else if (worker.state === 'redundant' && !registration.active) status.textContent = failed;
+        if (worker.state === 'activated') setStatus('ready', 'Ready for offline use.');
+        else if (worker.state === 'redundant' && !registration.active) setStatus('error', failed);
       }
       worker.addEventListener('statechange', report);
       report();
@@ -22,6 +28,6 @@
     registration.addEventListener('updatefound', watch);
     watch();
   } catch (_) {
-    status.textContent = failed;
+    setStatus('error', failed);
   }
 })();

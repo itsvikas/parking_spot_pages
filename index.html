@@ -9,11 +9,11 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="description" content="Find a walking route from the Pacific lifts or another parking spot in Basement 2 at Prestige Tech Pacific.">
   <title>Find my parking spot · Prestige Tech Pacific</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <script src="data.js?v=6" defer></script>
   <script src="router.js" defer></script>
   <script src="app.js?v=15" defer></script>
-  <script src="offline.js" defer></script>
+  <script src="offline.js?v=2" defer></script>
 </head>
 <body>
   <header><div><h1>Find my parking spot</h1><p>Prestige Tech Pacific · Basement 2 (B2)</p></div></header>
@@ -26,6 +26,10 @@
     <div class="panel-content">
       <div class="panel-header"><h2 id="panel-title">Choose your route</h2><button id="close-panel" class="secondary" type="button" aria-label="Close route selections">Close</button></div>
     <form id="route-form" class="card" novalidate>
+      <p id="offline-status" class="offline-banner" data-state="preparing" role="status" aria-atomic="true">
+        <span class="offline-indicator" aria-hidden="true"></span>
+        <span id="offline-message">Preparing the offline map. Keep this page open until it’s ready.</span>
+      </p>
       <fieldset id="lift-picker"><legend>I'm at</legend><div id="lift-options" class="lift-grid"></div></fieldset>
       <div id="origin-group" hidden>
         <label for="origin">From spot number</label>
@@ -45,7 +49,6 @@
       <p id="panel-error" class="status error" role="alert" aria-atomic="true"></p>
       <button id="show-route" class="primary" type="submit">Show route</button>
       <p id="input-hint" class="hint">The number painted on the floor of your spot.</p>
-      <p id="offline-status" class="hint" role="status">Preparing the offline map. Keep this page open until it’s ready.</p>
     </form>
     </div>
     </dialog>
