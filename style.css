@@ -28,6 +28,13 @@ button{font:inherit;cursor:pointer;border-radius:8px;min-height:44px}
 :focus-visible{outline:3px solid #ffbf47;outline-offset:2px}
 .lift-option:has(input:focus-visible){outline:3px solid #ffbf47;outline-offset:2px}
 .hint{margin:0;color:var(--muted);font-size:.8125rem}
+.offline-banner{display:flex;align-items:center;gap:.625rem;margin:0;padding:.625rem .75rem;border-inline-start:4px solid currentColor;border-radius:6px;background:#f2f4f6;color:var(--muted);font-size:.9375rem;font-weight:600}
+.offline-banner[data-state=ready]{background:#e6f4ea;color:var(--green)}
+.offline-banner[data-state=error]{background:#fce8e6;color:var(--red)}
+.offline-indicator{display:grid;place-items:center;flex:none;width:1.375rem;height:1.375rem;border:2px solid currentColor;border-radius:50%;font-weight:700;line-height:1}
+.offline-indicator::before{content:"…"}
+.offline-banner[data-state=ready] .offline-indicator::before{content:"";width:.3rem;height:.6rem;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.offline-banner[data-state=error] .offline-indicator::before{content:"!"}
 .status{min-height:24px;margin:10px 2px;font-size:.875rem;font-weight:600}
 .status:empty{display:none}
 .status.error{color:var(--red)}
