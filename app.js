@@ -42,6 +42,19 @@
   const blue = el('path', { class: 'route-line route-blue', hidden: '' }, routeLayer);
   const arrows = el('g', {}, routeLayer);
   const liftLayer = decorative();
+  const vehicleLayer = decorative();
+  const vehicleElements = [];
+  for (const access of data.vehicleAccess || []) {
+    const group = el('g', { id: `vehicle-${access.id}` }, vehicleLayer);
+    const casing = el('path', { fill: 'none', stroke: 'white', 'stroke-linecap': 'round' }, group);
+    const shaft = el('path', { fill: 'none', stroke: access.color, 'stroke-linecap': 'round' }, group);
+    const head = el('path', { fill: access.color, stroke: 'white', 'stroke-linejoin': 'round' }, group);
+    const label = el('text', {
+      fill: access.color, stroke: 'white', 'paint-order': 'stroke', 'stroke-linejoin': 'round',
+      'text-anchor': 'middle', 'font-weight': '700' }, group);
+    label.textContent = access.label;
+    vehicleElements.push({ access, casing, shaft, head, label });
+  }
   const markers = decorative();
   const startPin = el('circle', { fill: '#137333', stroke: 'white', hidden: '' }, markers);
   const startNumber = el('text', { id: 'start-number', fill: '#137333', stroke: 'white', 'paint-order': 'stroke', 'stroke-linejoin': 'round', 'text-anchor': 'middle', 'font-weight': '700', hidden: '' }, markers);
@@ -267,6 +280,26 @@
     const size = upp * factor;
     const pivot = state.start ? point(state.start) : [0, 0];
     world.setAttribute('transform', `rotate(${state.angle} ${pivot[0]} ${pivot[1]})`);
+    for (const { access, casing, shaft, head, label } of vehicleElements) {
+      let [ax, ay] = access.fromPoint, [bx, by] = access.toPoint;
+      const length = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / length, uy = (by - ay) / length;
+      // Keep the lane connection anchored and the arrow readable when zoomed out.
+      const visibleLength = Math.max(length, 36 * upp);
+      if (access.id === 'entry') { ax = bx - ux * visibleLength; ay = by - uy * visibleLength; }
+      else { bx = ax + ux * visibleLength; by = ay + uy * visibleLength; }
+      const tip = Math.min(Math.max(22 * upp, visibleLength * .16), visibleLength * .45), wing = tip * .65;
+      const baseX = bx - ux * tip, baseY = by - uy * tip;
+      const d = `M${ax},${ay} L${baseX},${baseY}`;
+      casing.setAttribute('d', d); casing.setAttribute('stroke-width', 10 * upp);
+      shaft.setAttribute('d', d); shaft.setAttribute('stroke-width', 6 * upp);
+      head.setAttribute('d', `M${bx},${by} L${baseX - uy * wing},${baseY + ux * wing} L${baseX + uy * wing},${baseY - ux * wing} Z`);
+      head.setAttribute('stroke-width', 2 * upp);
+      const labelX = access.labelPlacement === 'tail' ? ax : (ax + bx) / 2;
+      const labelY = (access.labelPlacement === 'tail' ? ay : (ay + by) / 2) + access.labelOffset * upp;
+      label.setAttribute('x', labelX); label.setAttribute('y', labelY);
+      label.setAttribute('font-size', 13 * upp); label.setAttribute('stroke-width', 4 * upp);
+      label.setAttribute('transform', `rotate(${-state.angle} ${labelX} ${labelY})`);
+    }
     if (labelAngle !== state.angle) {
       for (const label of numbers.children) label.setAttribute('transform', `rotate(${-state.angle} ${label.getAttribute('x')} ${label.getAttribute('y')})`);
       labelAngle = state.angle;
