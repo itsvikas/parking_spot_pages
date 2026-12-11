@@ -284,20 +284,21 @@
       let [ax, ay] = access.fromPoint, [bx, by] = access.toPoint;
       const length = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / length, uy = (by - ay) / length;
       // Keep the lane connection anchored and the arrow readable when zoomed out.
-      const visibleLength = Math.max(length, 36 * upp);
+      const markerScale = .72;
+      const visibleLength = Math.max(length, 36 * upp) * markerScale;
       if (access.id === 'entry') { ax = bx - ux * visibleLength; ay = by - uy * visibleLength; }
       else { bx = ax + ux * visibleLength; by = ay + uy * visibleLength; }
-      const tip = Math.min(Math.max(22 * upp, visibleLength * .16), visibleLength * .45), wing = tip * .65;
+      const tip = Math.min(Math.max(22 * upp * markerScale, visibleLength * .16), visibleLength * .45), wing = tip * .65;
       const baseX = bx - ux * tip, baseY = by - uy * tip;
       const d = `M${ax},${ay} L${baseX},${baseY}`;
-      casing.setAttribute('d', d); casing.setAttribute('stroke-width', 10 * upp);
-      shaft.setAttribute('d', d); shaft.setAttribute('stroke-width', 6 * upp);
+      casing.setAttribute('d', d); casing.setAttribute('stroke-width', 10 * upp * markerScale);
+      shaft.setAttribute('d', d); shaft.setAttribute('stroke-width', 6 * upp * markerScale);
       head.setAttribute('d', `M${bx},${by} L${baseX - uy * wing},${baseY + ux * wing} L${baseX + uy * wing},${baseY - ux * wing} Z`);
-      head.setAttribute('stroke-width', 2 * upp);
+      head.setAttribute('stroke-width', 2 * upp * markerScale);
       const labelX = access.labelPlacement === 'tail' ? ax : (ax + bx) / 2;
-      const labelY = (access.labelPlacement === 'tail' ? ay : (ay + by) / 2) + access.labelOffset * upp;
+      const labelY = (access.labelPlacement === 'tail' ? ay : (ay + by) / 2) + access.labelOffset * upp * markerScale;
       label.setAttribute('x', labelX); label.setAttribute('y', labelY);
-      label.setAttribute('font-size', 13 * upp); label.setAttribute('stroke-width', 4 * upp);
+      label.setAttribute('font-size', 10.8 * upp); label.setAttribute('stroke-width', 2.7 * upp);
       label.setAttribute('transform', `rotate(${-state.angle} ${labelX} ${labelY})`);
     }
     if (labelAngle !== state.angle) {
