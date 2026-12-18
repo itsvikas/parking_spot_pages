@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>B2 location pilot</title>
+  <link rel="stylesheet" href="pilot.css">
+  <script src="../data.js?v=7" defer></script>
+  <script src="../router.js" defer></script>
+  <script src="pilot.js" defer></script>
+</head>
+<body>
+  <header><div class="wrap"><a href="../">← Parking map</a><h1>B2 location pilot</h1><p>Prestige Tech Pacific</p></div></header>
+  <main class="wrap">
+    <section aria-labelledby="route-title">
+      <h2 id="route-title">Try a walking route</h2>
+      <form id="route-form">
+        <label>Known starting point<select id="start" required></select></label>
+        <label>Destination spot<select id="destination" required></select></label>
+        <button type="submit" class="primary">Show route</button>
+      </form>
+      <div class="map"><canvas id="map" role="img" aria-label="B2 map showing known checkpoints and the selected route"></canvas></div>
+      <p id="route-status" role="status"></p>
+      <div class="actions">
+        <button id="simulate" disabled>Start simulated walk</button>
+        <button id="advance" hidden>Advance</button>
+        <button id="reset-walk" hidden>Reset simulation</button>
+      </div>
+      <p id="simulation-status" role="status"></p>
+    </section>
+    <section aria-labelledby="spot-title">
+      <h2 id="spot-title">Remember my spot</h2>
+      <p id="saved-status" role="status"></p>
+      <div class="actions">
+        <button id="save">Save selected destination</button>
+        <button id="use-saved" hidden>Route to saved spot</button>
+        <button id="forget" hidden>Forget saved spot</button>
+      </div>
+    </section>
+    <section aria-labelledby="sensors-title">
+      <h2 id="sensors-title">Test phone sensors</h2>
+      <p>Stand at the selected starting point. Compare readings at the lifts, in the aisles and on B1. Position readings stay on this device and are shown separately from the map.</p>
+      <div class="sensors">
+        <div>
+          <h3>Location</h3>
+          <button id="location">Start location</button>
+          <p id="location-state" role="status">Stopped</p>
+          <p id="fix"></p>
+        </div>
+        <div>
+          <h3>Compass</h3>
+          <button id="compass">Start compass</button>
+          <p id="compass-state" role="status">Stopped</p>
+          <p id="heading"></p>
+        </div>
+      </div>
+      <div class="actions">
+        <label>Floor you are testing<select id="floor"><option>B2</option><option>B1</option><option>Ground or outside</option></select></label>
+        <button id="record" disabled>Record checkpoint reading</button>
+        <button id="export" disabled>Download readings</button>
+        <button id="clear" disabled>Clear readings</button>
+      </div>
+      <p id="reading-status" role="status">No readings recorded. Download before leaving this page.</p>
+    </section>
+    <section aria-labelledby="offline-title">
+      <h2 id="offline-title">Checkpoint link and offline test</h2>
+      <p>Open this link, or use it in a QR code, to preselect the starting point.</p>
+      <a id="checkpoint-link" href="./">Open checkpoint link</a>
+      <div class="actions"><button id="offline">Save pilot for offline use</button></div>
+      <p id="offline-status" role="status">Open once with a connection to save the pilot.</p>
+    </section>
+  </main>
+</body>
+</html>
