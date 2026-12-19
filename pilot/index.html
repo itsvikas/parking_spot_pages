@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="pilot.css">
   <script src="../data.js?v=7" defer></script>
   <script src="../router.js" defer></script>
-  <script src="pilot.js" defer></script>
+  <script src="pilot.js?v=2" defer></script>
 </head>
 <body>
   <header><div class="wrap"><a href="../">← Parking map</a><h1>B2 location pilot</h1><p>Prestige Tech Pacific</p></div></header>
@@ -23,6 +23,7 @@
       <div class="map"><canvas id="map" role="img" aria-label="B2 map showing known checkpoints and the selected route"></canvas></div>
       <p id="route-status" role="status"></p>
       <div class="actions">
+        <button id="map-view" hidden>Show whole map</button>
         <button id="simulate" disabled>Start simulated walk</button>
         <button id="advance" hidden>Advance</button>
         <button id="reset-walk" hidden>Reset simulation</button>
@@ -47,6 +48,11 @@
           <button id="location">Start location</button>
           <p id="location-state" role="status">Stopped</p>
           <p id="fix"></p>
+          <div id="location-help" hidden>
+            <p><strong>iPhone:</strong> In Settings → Privacy &amp; Security → Location Services, turn on Location Services. Choose Chrome (or Safari Websites if using Safari), allow location while using it, and enable Precise Location if available.</p>
+            <p><strong>Android Chrome:</strong> Tap the site controls beside the address → Permissions → Location → Allow. Also allow Chrome to use location in your phone settings.</p>
+            <p>Return to the pilot and tap Start location again. Choose Allow if the site asks.</p>
+          </div>
         </div>
         <div>
           <h3>Compass</h3>

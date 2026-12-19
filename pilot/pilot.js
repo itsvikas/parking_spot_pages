@@ -12,6 +12,7 @@
   const readings = [];
   let savedSpot;
   let route;
+  let wholeMap = true;
   let simulation = null;
   let watchId = null;
   let locationSession = 0;
@@ -67,11 +68,13 @@
 
   function draw() {
     if (!context) return;
-    const pixels = Math.max(1, Math.round(canvas.clientWidth * Math.min(devicePixelRatio || 1, 2)));
+    const cssWidth = Math.max(1, canvas.clientWidth);
+    const pixels = Math.max(1, Math.round(cssWidth * Math.min(devicePixelRatio || 1, 2)));
+    const view = mapView(cssWidth);
     canvas.width = pixels;
-    canvas.height = Math.max(1, Math.round(pixels * height / width));
-    const scale = pixels / width;
-    context.setTransform(scale, 0, 0, scale, -x * scale, -y * scale);
+    canvas.height = Math.max(1, Math.round(pixels * view.height / view.width));
+    const scale = pixels / view.width;
+    context.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
     context.lineCap = 'round';
     context.lineJoin = 'round';
     if (background.naturalWidth) context.drawImage(background, x, y, width, height);
@@ -79,7 +82,7 @@
       line(lane.points, '#a16b11', 26);
       line(lane.points, '#f3b635', 19);
     }
-    const radius = pixels / scale / Math.max(1, canvas.clientWidth) * 6;
+    const radius = 6 * view.width / cssWidth;
     for (const lift of data.lifts) pin(point(lift), colors.checkpoint, radius * .65);
     if (route) {
       line(route.points, 'white', radius * 1.12);
@@ -88,6 +91,27 @@
     }
     pin(point(checkpoints.get(start.value)), colors.checkpoint, radius);
     if (simulation !== null) pin(route.points[simulation], colors.route, radius * .85);
+  }
+
+  function mapView(cssWidth) {
+    if (!route || wholeMap) return { x, y, width, height };
+    const xs = route.points.map(([px]) => px);
+    const ys = route.points.map(([, py]) => py);
+    const left = Math.min(...xs), right = Math.max(...xs);
+    const top = Math.min(...ys), bottom = Math.max(...ys);
+    const aspect = Math.min(.86, 440 / cssWidth);
+    const padding = Math.max(65, .12 * Math.max(right - left, bottom - top));
+    const viewWidth = Math.max(width * .19, right - left + 2 * padding,
+      (bottom - top + 2 * padding) / aspect);
+    const viewHeight = viewWidth * aspect;
+    return { x: (left + right - viewWidth) / 2, y: (top + bottom - viewHeight) / 2,
+      width: viewWidth, height: viewHeight };
+  }
+
+  function updateMapView() {
+    $('map-view').hidden = !route;
+    $('map-view').textContent = wholeMap ? 'Show route view' : 'Show whole map';
+    draw();
   }
 
   background.addEventListener('load', draw);
@@ -108,6 +132,7 @@
     const origin = checkpoints.get(start.value);
     route = target ? router.route(point(origin), point(target),
       origin.exits ? { exits: origin.exits } : { startRadius: 0 }) : null;
+    wholeMap = !route;
     $('simulate').disabled = !route || route.length === 0;
     $('route-status').textContent = route
       ? `From ${origin.label} to spot ${target.slot} · Zone ${target.zone}.`
@@ -115,7 +140,7 @@
     canvas.setAttribute('aria-label', route
       ? `B2 walking route from ${origin.label} to spot ${target.slot}`
       : `B2 map with start at ${origin.label}`);
-    draw();
+    updateMapView();
   }
 
   function updateCheckpoint() {
@@ -133,6 +158,10 @@
   });
   start.addEventListener('change', updateCheckpoint);
   destination.addEventListener('change', updateCheckpoint);
+  $('map-view').addEventListener('click', () => {
+    wholeMap = !wholeMap;
+    updateMapView();
+  });
   $('simulate').addEventListener('click', () => {
     simulation = 0;
     $('simulate').hidden = true;
@@ -214,6 +243,7 @@
 
   $('location').addEventListener('click', () => {
     if (watchId !== null) return stopLocation();
+    $('location-help').hidden = true;
     if (!isSecureContext || !navigator.geolocation) {
       $('location-state').textContent = 'Location needs a supported browser on HTTPS or localhost.';
       return;
@@ -230,7 +260,11 @@
       updateReadingControls();
     }, error => {
       if (session !== locationSession) return;
-      if (error.code === 1) return stopLocation('Location permission denied.');
+      if (error.code === 1) {
+        stopLocation('Location permission denied.');
+        $('location-help').hidden = false;
+        return;
+      }
       fix = null;
       $('fix').textContent = '';
       $('location-state').textContent = error.code === 3

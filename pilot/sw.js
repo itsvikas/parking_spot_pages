@@ -2,9 +2,9 @@
 
 const base = new URL(self.registration.scope);
 const cachePrefix = `b2-location-pilot:${base.pathname}:`;
-const cacheName = `${cachePrefix}1`;
+const cacheName = `${cachePrefix}2`;
 const page = new URL('index.html', base).href;
-const assets = ['./index.html', './pilot.js', './pilot.css', '../map.png', '../data.js?v=7', '../router.js']
+const assets = ['./index.html', './pilot.js?v=2', './pilot.css', '../map.png', '../data.js?v=7', '../router.js']
   .map(path => new URL(path, base).href);
 
 self.addEventListener('install', event => {
@@ -33,6 +33,13 @@ self.addEventListener('fetch', event => {
   if (!isPilotNavigation && !assets.includes(url.href)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
-    return await cache.match(isPilotNavigation ? page : request) || fetch(request);
+    if (isPilotNavigation) {
+      try {
+        return await fetch(request);
+      } catch {
+        return await cache.match(page) || Response.error();
+      }
+    }
+    return await cache.match(request) || fetch(request);
   })());
 });
